@@ -78,6 +78,16 @@ body {
   background-clip: text;
 }
 
+/* Hide Emergent branding badge */
+iframe[src*="emergent"],
+div[class*="emergent-badge"],
+a[href*="emergent.sh"] {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
 @media (max-width: 768px) {
   .section-container {
     padding: 60px 20px;
