@@ -1,103 +1,131 @@
-import { useRef, useMemo } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls, MeshDistortMaterial, Sphere } from '@react-three/drei';
+import { useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import '../styles/Hero3D.css';
 
-// Animated 3D Mesh Component
-function AnimatedMesh() {
-  const meshRef = useRef();
-  const particlesRef = useRef();
-
-  // Create particles positions
-  const particles = useMemo(() => {
-    const temp = [];
+const Hero3D = () => {
+  const canvasRef = useRef(null);
+  
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    
+    const ctx = canvas.getContext('2d');
+    let animationFrameId;
+    let time = 0;
+    
+    // Set canvas size
+    const resizeCanvas = () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    };
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+    
+    // Particle system
+    const particles = [];
     for (let i = 0; i < 100; i++) {
-      const t = Math.random() * Math.PI * 2;
-      const p = Math.random() * Math.PI * 2;
-      const r = 3 + Math.random() * 2;
-      temp.push({
-        x: r * Math.sin(t) * Math.cos(p),
-        y: r * Math.sin(t) * Math.sin(p),
-        z: r * Math.cos(t)
+      particles.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        size: Math.random() * 3 + 1,
+        speedX: (Math.random() - 0.5) * 0.5,
+        speedY: (Math.random() - 0.5) * 0.5,
+        color: i % 2 === 0 ? '#00eaff' : '#ff00d4'
       });
     }
-    return temp;
+    
+    // Animation loop
+    const animate = () => {
+      time += 0.01;
+      ctx.fillStyle = 'rgba(14, 14, 14, 0.1)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      
+      // Draw connecting lines
+      ctx.strokeStyle = 'rgba(0, 234, 255, 0.1)';
+      ctx.lineWidth = 1;
+      
+      particles.forEach((particle, i) => {
+        // Update position
+        particle.x += particle.speedX;
+        particle.y += particle.speedY;
+        
+        // Wrap around edges
+        if (particle.x < 0) particle.x = canvas.width;
+        if (particle.x > canvas.width) particle.x = 0;
+        if (particle.y < 0) particle.y = canvas.height;
+        if (particle.y > canvas.height) particle.y = 0;
+        
+        // Draw particle with glow
+        const gradient = ctx.createRadialGradient(
+          particle.x, particle.y, 0,
+          particle.x, particle.y, particle.size * 3
+        );
+        gradient.addColorStop(0, particle.color);
+        gradient.addColorStop(1, 'transparent');
+        
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, particle.size * 3, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Draw core
+        ctx.fillStyle = particle.color;
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Draw connections
+        particles.slice(i + 1).forEach(otherParticle => {
+          const dx = particle.x - otherParticle.x;
+          const dy = particle.y - otherParticle.y;
+          const distance = Math.sqrt(dx * dx + dy * dy);
+          
+          if (distance < 150) {
+            ctx.strokeStyle = `rgba(0, 234, 255, ${1 - distance / 150})`;
+            ctx.beginPath();
+            ctx.moveTo(particle.x, particle.y);
+            ctx.lineTo(otherParticle.x, otherParticle.y);
+            ctx.stroke();
+          }
+        });
+      });
+      
+      // Draw central animated mesh
+      const centerX = canvas.width / 2;
+      const centerY = canvas.height / 2;
+      const radius = 150;
+      
+      for (let i = 0; i < 6; i++) {
+        const angle = (time + i * Math.PI / 3) * 0.5;
+        const x = centerX + Math.cos(angle) * radius;
+        const y = centerY + Math.sin(angle) * radius;
+        
+        const gradient = ctx.createRadialGradient(x, y, 0, x, y, 80);
+        gradient.addColorStop(0, 'rgba(0, 234, 255, 0.3)');
+        gradient.addColorStop(1, 'transparent');
+        
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        ctx.arc(x, y, 80, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      animationFrameId = requestAnimationFrame(animate);
+    };
+    
+    animate();
+    
+    return () => {
+      cancelAnimationFrame(animationFrameId);
+      window.removeEventListener('resize', resizeCanvas);
+    };
   }, []);
-
-  useFrame((state) => {
-    const time = state.clock.getElapsedTime();
-    
-    if (meshRef.current) {
-      meshRef.current.rotation.x = time * 0.2;
-      meshRef.current.rotation.y = time * 0.3;
-    }
-    
-    if (particlesRef.current) {
-      particlesRef.current.rotation.y = time * 0.1;
-    }
-  });
-
-  return (
-    <>
-      {/* Main central mesh */}
-      <Sphere ref={meshRef} args={[1, 100, 100]} scale={2.5}>
-        <MeshDistortMaterial
-          color="#00eaff"
-          attach="material"
-          distort={0.5}
-          speed={2}
-          roughness={0.2}
-          metalness={0.8}
-        />
-      </Sphere>
-
-      {/* Particle system */}
-      <group ref={particlesRef}>
-        {particles.map((pos, i) => (
-          <mesh key={i} position={[pos.x, pos.y, pos.z]}>
-            <sphereGeometry args={[0.05, 8, 8]} />
-            <meshStandardMaterial
-              color={i % 2 === 0 ? '#00eaff' : '#ff00d4'}
-              emissive={i % 2 === 0 ? '#00eaff' : '#ff00d4'}
-              emissiveIntensity={0.5}
-            />
-          </mesh>
-        ))}
-      </group>
-
-      {/* Lighting */}
-      <ambientLight intensity={0.5} />
-      <pointLight position={[10, 10, 10]} intensity={1} color="#00eaff" />
-      <pointLight position={[-10, -10, -10]} intensity={1} color="#ff00d4" />
-      <spotLight
-        position={[0, 10, 0]}
-        angle={0.3}
-        penumbra={1}
-        intensity={1}
-        color="#ffffff"
-      />
-    </>
-  );
-}
-
-const Hero3D = () => {
+  
   return (
     <section className="hero-section">
-      {/* 3D Canvas Background */}
+      {/* Canvas Background */}
       <div className="canvas-container">
-        <Canvas
-          camera={{ position: [0, 0, 8], fov: 50 }}
-          gl={{ antialias: true, alpha: true }}
-        >
-          <AnimatedMesh />
-          <OrbitControls
-            enableZoom={false}
-            enablePan={false}
-            autoRotate
-            autoRotateSpeed={0.5}
-          />
-        </Canvas>
+        <canvas ref={canvasRef} className="hero-canvas" />
       </div>
 
       {/* Content Overlay */}
